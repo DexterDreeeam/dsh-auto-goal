@@ -77,6 +77,12 @@ dsh plugin --profile <profile> add <this-directory>
 
 Restart DSH, then pick **目标模式** in a session's mode picker.
 
+## Related
+
+- [dsh-sound-on-complete](https://github.com/DexterDreeeam/dsh-sound-on-complete) —
+  plays a sound when a session (including every automatic auto-goal round) fully
+  settles, and nothing is waiting for you.
+
 ## Notes
 
 - `MAX_ROUNDS` is defined at the top of `index.js` (currently `16`).
