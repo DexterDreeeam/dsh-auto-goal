@@ -4,29 +4,58 @@ Adds a fifth run mode — **auto goal** (中文：目标模式) — to DeepSeek 
 based on the shipped `standard` preset.
 
 When a session uses this mode, every human message becomes an objective the agent
-drives to completion across up to **16** automatic continuation rounds instead of
-stopping to ask "shall I continue?".
+drives to completion. Between attempts it asks the model to **confirm** whether the
+objective is already done, continues for up to **16** rounds, and then sends the
+user exactly one final answer.
 
 ## How to use
 
 Select **目标模式 (auto goal)** in a session's mode picker. Only sessions on that
-mode are affected: the plugin is a top-level row that checks the session's
-recorded preset (`ctx.agentPresets.presetForSession`) and stays inert for
+mode are affected: the plugin is a top-level row that reads the session's recorded
+preset through `ctx.agentPresets.presetForSession` and stays inert for
 `standard` / `ptc` / `minimal` / `cordis`.
 
-## How a round works
+## Round flow
 
-1. A human message in a top-level session becomes the objective.
-2. When the agent goes idle, one continuation turn is queued with
-   `agent.followup(...)`, carrying the objective and `round / max` (max 16).
-3. The loop stops on `finish_auto_goal`, an `agent/error`, or the round cap.
+```
+round 1 (human turn)   normal work -> answer A1
+        |
+round 2..              confirmation round:
+                         done    -> call finish_auto_goal (this round's answer is discarded)
+                         not done-> keep working
+        |
+finish_auto_goal       plugin queues one FINAL answer round:
+                         one work round  -> replay round: A1 is inlined in the prompt and
+                                            echoed verbatim, so the user gets A1 exactly
+                         several rounds  -> summary round: one consolidated summary
+        |
+                       the last assistant text is what chat clients deliver
+```
+
+Calling `finish_auto_goal` means the objective was already complete **before** that
+reply, so that round's own output is discarded.
+
+The round cap (`MAX_ROUNDS = 16`) also ends the loop through the same summary round.
 
 ## `finish_auto_goal` — completion authority
 
-Mirrors `@deepseek-ai/dsh-tool-goal`'s completion authority: the tool is
-**refused** unless the call is made inside an automatic turn of an auto-goal
-session **and** a non-empty `summary` is supplied. A refused call returns an
-error and never stops the loop.
+Modelled on `@deepseek-ai/dsh-tool-goal`'s completion authority: the tool is
+**refused** unless called inside an auto-goal turn of an auto-goal session with a
+non-empty `summary`. A refused call never stops the loop.
+
+## Why it never touches the official goal
+
+The plugin uses its own in-memory state and its own message source kind,
+`{ kind: 'dsh-auto-goal' }`, for continuation rounds. That matters:
+
+- the shipped `goal-round-driver` has an `agent/pre-step` fence that only inspects
+  `source.kind === 'goal'`, so it never rejects these rounds;
+- chat bridges such as `dsh-wechat` treat a non-`user` source as automatic and keep
+  **holding** their 极简模式 (minimal) buffer instead of flushing one message per
+  round — the user receives a single final answer.
+
+No `dsh-goal`, `goal-round-driver`, `tool-goal` or `command-goal` package is needed,
+so the mode still works if they are removed.
 
 ## What is borrowed, and from where
 
@@ -51,6 +80,8 @@ Restart DSH, then pick **目标模式** in a session's mode picker.
 ## Notes
 
 - `MAX_ROUNDS` is defined at the top of `index.js` (currently `16`).
-- A `link:` (local directory) install cannot be hot-replaced by DSH's HMR; editing
-  the plugin's code still needs a DSH restart. That limitation belongs to the
+- A blocked continuation (for example a stale prompt) disarms the loop instead of
+  retrying, so a failure cannot spin into a message flood.
+- A `link:` (local directory) install is not hot-replaced by DSH's HMR; editing the
+  plugin's code still needs a DSH restart. That limitation belongs to the
   linked-package setup, not to this plugin.
