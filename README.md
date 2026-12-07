@@ -37,11 +37,12 @@ reply, so that round's own output is discarded.
 
 The round cap (`MAX_ROUNDS = 16`) also ends the loop through the same summary round.
 
-## `finish_auto_goal` — completion authority
+## `finish_auto_goal` — confirmation marker
 
-Modelled on `@deepseek-ai/dsh-tool-goal`'s completion authority: the tool is
-**refused** unless called inside an auto-goal turn of an auto-goal session with a
-non-empty `summary`. A refused call never stops the loop.
+The tool is **refused** unless called inside an auto-goal turn of an auto-goal
+session. It takes no required arguments: the previous content is already the
+answer, so the confirmation round only reports that the goal is met (an optional
+`summary` note is accepted). A refused call never stops the loop.
 
 ## Why it never touches the official goal
 
