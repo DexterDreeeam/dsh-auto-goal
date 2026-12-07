@@ -55,7 +55,7 @@ function continuationPrompt(objective, round) {
     objective,
     '</auto_goal_round>',
     '',
-    '如果前面的内容已经满足用户的目标，只调用 finish_auto_goal（必须带 summary）。',
+    '如果前面的内容已经满足用户的目标，只调用 finish_auto_goal。',
     '否则继续推进，不要问「是否要继续」。',
     '只有确实需要用户决定某个问题时，才调用 ask_user_question 停下来。',
   ].join('\n');
@@ -138,16 +138,15 @@ export function apply(ctx) {
       name: 'finish_auto_goal',
       description:
         'Confirm that this session\'s objective is complete and stop automatic continuation. Call it in the '
-        + 'confirmation round with a non-empty summary; this round\'s own output is discarded because the '
-        + 'objective was already complete before it. If the objective is not complete, do NOT call it — keep '
-        + 'working in this round. Afterwards the plugin adds one final answer round: a verbatim replay of the '
-        + 'previous round\'s answer when only one round did work, or a summary of them when several did.',
+        + 'confirmation round when the previous content already satisfies the objective; this round\'s own '
+        + 'output is discarded. If the objective is not complete, do NOT call it — keep working in this round. '
+        + 'Afterwards the plugin adds one final answer round: a verbatim replay of the previous round\'s answer '
+        + 'when only one round did work, or a summary of them when several did.',
       parameters: {
         type: 'object',
         properties: {
-          summary: { type: 'string', description: 'One-line summary of what was completed; required.' },
+          summary: { type: 'string', description: 'Optional note; not required.' },
         },
-        required: ['summary'],
         additionalProperties: false,
       },
       output: {
@@ -164,8 +163,6 @@ export function apply(ctx) {
         if (!isAutoGoal(agent)) return { ok: false, error: 'auto-goal mode is off for this session' };
         const state = stateFor(agent);
         if (!state.armed) return { ok: false, error: 'no active auto-goal' };
-        const summary = typeof args?.summary === 'string' ? args.summary.trim() : '';
-        if (summary === '') return { ok: false, error: 'summary is required to finish' };
         if (!(state.rounds === 0 || state.inContinuation)) {
           return { ok: false, error: 'finish_auto_goal is only allowed during an auto-goal turn' };
         }
