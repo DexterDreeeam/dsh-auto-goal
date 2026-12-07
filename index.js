@@ -55,10 +55,8 @@ function continuationPrompt(objective, round) {
     objective,
     '</auto_goal_round>',
     '',
-    '先判断目标是否已经真正完成：',
-    '- 如果已经完成：只调用 finish_auto_goal（必须带 summary），**不要输出任何文字**，'
-      + '这样用户收到的仍然是上一轮的完整答案，不会变成一句「已完成」。',
-    '- 如果还没完成：继续推进，不要问「是否要继续」。',
+    '如果前面的内容已经满足用户的目标，只调用 finish_auto_goal（必须带 summary）。',
+    '否则继续推进，不要问「是否要继续」。',
     '只有确实需要用户决定某个问题时，才调用 ask_user_question 停下来。',
   ].join('\n');
 }
