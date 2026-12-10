@@ -35,6 +35,13 @@ finish_auto_goal       plugin queues one FINAL answer round:
 Calling `finish_auto_goal` means the objective was already complete **before** that
 reply, so that round's own output is discarded.
 
+### Questions are answered, not executed
+
+A goal the user only *asked about* (ends with `？`/`?` or starts with a question word) is
+informational: the continuation prompt forbids creating, modifying or deleting files, and the
+model is told to call `finish_auto_goal` as soon as the answer is complete. Its final round
+delivers the answer itself — never a work summary, never edits.
+
 The round cap (`MAX_ROUNDS = 16`) also ends the loop through the same summary round.
 
 ## `finish_auto_goal` — confirmation marker
