@@ -48,6 +48,13 @@ model:
 
 The round cap (`MAX_ROUNDS = 16`) also ends the loop through the same summary round.
 
+### Files and images
+
+The final round (replay or summary) also tells the model: when this goal produced images or files
+the user should see, push them with `send_wechat` when that tool is available — a local path or a
+`127.0.0.1` URL is useless to a chat client. The instruction is conditional, so the plugin stays
+usable without any chat bridge installed.
+
 ## `finish_auto_goal` — confirmation marker
 
 The tool is **refused** unless called inside an auto-goal turn of an auto-goal
