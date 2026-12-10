@@ -49,59 +49,31 @@ function textOf(blocks) {
   return parts.join('\n').trim();
 }
 
-/**
- * Heuristic: the objective only asks for an answer, not for a change.
- * A question is satisfied by answering it — it must never turn into edits.
- */
-function looksLikeQuestion(objective) {
-  const t = objective.trim();
-  if (t === '') return false;
-  if (/[？?]\s*$/.test(t)) return true;
-  return /^(为什么|为何|怎么|如何|什么|哪个|哪些|是否|能不能|可不可以|是不是|有没有|请问|告诉我|解释|说明|分析一下|你觉得|你认为)/.test(t)
-    || /^(what|why|how|which|when|where|who|is|are|can|could|should|does|do|explain|tell me)\b/i.test(t);
-}
-
-function continuationPrompt(objective, round, informational) {
-  const head = [
+function continuationPrompt(objective, round) {
+  return [
     `<auto_goal_round round="${round}" max="${MAX_ROUNDS}">`,
     objective,
     '</auto_goal_round>',
     '',
-  ];
-  if (informational) {
-    return head.concat([
-      '用户只是在提问，目标就是答案本身，不是修改任何东西。',
-      '请直接给出完整、准确的答案；**不要修改、创建或删除任何文件**，不要执行会改变仓库的命令。',
-      '答案已经完整时，立刻调用 finish_auto_goal；还没答完整就补全答案。',
-      '只有确实需要用户提供信息才能回答时，才调用 ask_user_question。',
-    ]).join('\n');
-  }
-  return head.concat([
-    '如果前面的内容已经满足用户的目标，只调用 finish_auto_goal。',
-    '否则继续推进，不要问「是否要继续」。',
+    '先自己判断用户这次要的是什么，再决定怎么收尾（不要用关键词机械匹配，按语义判断）：',
+    '- 只是在问问题、求解释或求判断 → 回答完整即算完成，不要修改、创建或删除任何文件，答完立刻调用 finish_auto_goal。',
+    '- 要求修改、执行或产出 → 继续推进，不要问「是否要继续」。',
+    '- 两者都有 → 先把要做的事做完，再回答附带的问题。',
     '只有确实需要用户决定某个问题时，才调用 ask_user_question 停下来。',
-  ]).join('\n');
+  ].join('\n');
 }
 
-function summaryPrompt(objective, rounds, informational) {
-  const head = [
+function summaryPrompt(objective, rounds) {
+  return [
     `<auto_goal_summary rounds="${rounds}">`,
     objective,
     '</auto_goal_summary>',
     '',
-  ];
-  if (informational) {
-    return head.concat([
-      '这是本次目标的最后一轮。用户只是在提问，最终答案就是答案本身。',
-      '请直接给出完整答案；不要提「轮次」「工具」「过程」，不要编造工作汇总。',
-      '不要再调用任何工具，不要再问问题，也不要再调用 finish_auto_goal。',
-    ]).join('\n');
-  }
-  return head.concat([
-    '这是本次目标的最后一轮。请把前面几轮的全部工作汇总成一份面向用户的最终总结：',
-    '1) 做了什么；2) 结果与产出（关键文件、命令、结论）；3) 后续建议或待办。',
-    '不要再调用任何工具，不要再问问题，也不要再调用 finish_auto_goal，直接输出总结。',
-  ]).join('\n');
+    '这是本次目标的最后一轮。按用户原本要的东西收尾：',
+    '- 如果用户只是在提问 → 直接给出完整答案，不要提「轮次」「工具」「过程」，不要编造工作汇总。',
+    '- 如果用户要求执行 → 把这几轮的工作汇总成一份面向用户的最终总结：做了什么、结果与产出、后续建议。',
+    '不要再调用任何工具，不要再问问题，也不要再调用 finish_auto_goal。',
+  ].join('\n');
 }
 
 function replayPrompt(answer) {
@@ -289,10 +261,9 @@ export function apply(ctx) {
         state.rounds += 1;
         state.inContinuation = true;
       }
-      const informational = looksLikeQuestion(state.objective);
       const text = summary
-        ? (state.rounds <= 1 ? replayPrompt(state.finalAnswer) : summaryPrompt(state.objective, state.rounds, informational))
-        : continuationPrompt(state.objective, state.rounds, informational);
+        ? (state.rounds <= 1 ? replayPrompt(state.finalAnswer) : summaryPrompt(state.objective, state.rounds))
+        : continuationPrompt(state.objective, state.rounds);
       // Own namespace: NOT `user` (dsh-wechat keeps holding) and NOT `goal`
       // (the shipped driver's fence never inspects it).
       const message = createUserMessage({

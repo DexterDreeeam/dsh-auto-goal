@@ -37,10 +37,14 @@ reply, so that round's own output is discarded.
 
 ### Questions are answered, not executed
 
-A goal the user only *asked about* (ends with `？`/`?` or starts with a question word) is
-informational: the continuation prompt forbids creating, modifying or deleting files, and the
-model is told to call `finish_auto_goal` as soon as the answer is complete. Its final round
-delivers the answer itself — never a work summary, never edits.
+The continuation prompt asks **the model** to judge what the user asked for; the plugin does no
+keyword matching, so a message that both asks something and requests work is still handled by the
+model:
+
+- a question is answered, never turned into edits — the model calls `finish_auto_goal` as soon as
+  the answer is complete, and the final round delivers the answer itself;
+- an action request keeps the loop going;
+- a mixed message finishes the work first, then answers the question.
 
 The round cap (`MAX_ROUNDS = 16`) also ends the loop through the same summary round.
 
